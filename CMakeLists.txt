@@ -58,6 +58,8 @@ add_subdirectory(
 
 add_executable(tubes
   src/main.cpp
+  src/main_frame.cpp
+  src/running_time_chart.cpp
 )
 
 if(WIN32)
