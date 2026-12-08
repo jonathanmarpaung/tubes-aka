@@ -8,6 +8,12 @@ set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+if(WIN32)
+    enable_language(RC)
+endif()
+
+set(CMAKE_TLS_VERIFY OFF)
+
 set(WXWIDGETS_DIR
   "${CMAKE_CURRENT_SOURCE_DIR}/third_party/wxWidgets"
 )
@@ -53,6 +59,22 @@ add_subdirectory(
 add_executable(tubes
   src/main.cpp
 )
+
+if(WIN32)
+  target_sources(tubes PRIVATE
+    src/app.rc
+  )
+
+  target_include_directories(tubes PRIVATE
+    "${WXWIDGETS_DIR}/include"
+  )
+
+  if(MSVC)
+    target_link_options(tubes PRIVATE
+      "/MANIFEST:NO"
+    )
+  endif()
+endif()
 
 target_link_libraries(tubes PRIVATE
   wx::core
