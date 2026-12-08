@@ -93,7 +93,7 @@ void RunningTimeChart::OnPaint(wxPaintEvent &event) {
   dc.DrawText("Input Size (N)", plot_left + plot_width / 2 - FromDIP(40),
               size.GetHeight() - FromDIP(28));
 
-  dc.DrawRotatedText("Waktu (µs)", FromDIP(8),
+  dc.DrawRotatedText("Waktu (\xB5s)", FromDIP(8),
                      plot_top + plot_height / 2 + FromDIP(35), 90);
 
   const auto draw_series = [&](const std::array<int, 5> &values,
