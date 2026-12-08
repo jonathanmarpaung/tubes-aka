@@ -1,73 +1,52 @@
-#include "app.h"
 
-#include <imgui.h>
+#include <wx/wx.h>
 
-static bool show_demo_window = true;
-static bool enabled = true;
-
-static int counter = 0;
-
-static float volume = 0.5f;
-
-static void draw_gui(App *app)
+class HelloApp : public wxApp
 {
-  ImGui::Begin("Control Panel");
+public:
+  bool OnInit() override;
+};
 
-  ImGui::Text("Welcome to Dear ImGui!");
+class HelloFrame : public wxFrame
+{
+public:
+  HelloFrame();
+};
 
-  ImGui::Separator();
+bool HelloApp::OnInit()
+{
+  auto *frame = new HelloFrame();
 
-  ImGui::Text(
-      "UI Scale: %.2f",
-      app_get_ui_scale(app));
+  frame->Show(true);
 
-  ImGui::Checkbox("Enable Feature", &enabled);
-
-  ImGui::SliderFloat(
-      "Volume",
-      &volume,
-      0.0f,
-      1.0f);
-
-  if (ImGui::Button("Click Me"))
-  {
-    counter++;
-  }
-
-  ImGui::SameLine();
-
-  ImGui::Text("Counter: %d", counter);
-
-  ImGui::Checkbox(
-      "Show Demo",
-      &show_demo_window);
-
-  if (ImGui::Button("Quit"))
-  {
-    app_quit(app);
-  }
-
-  ImGui::End();
-
-  if (show_demo_window)
-  {
-    ImGui::ShowDemoWindow(&show_demo_window);
-  }
+  return true;
 }
 
-int main(void)
+HelloFrame::HelloFrame()
+    : wxFrame(
+          nullptr,
+          wxID_ANY,
+          "Hello wxWidgets",
+          wxDefaultPosition,
+          wxSize(640, 480))
 {
-  App app = {};
+  auto *text = new wxStaticText(
+      this,
+      wxID_ANY,
+      "Hello, world!",
+      wxDefaultPosition,
+      wxDefaultSize,
+      wxALIGN_CENTER);
 
-  if (!app_init(&app, "My GUI Application", 1280, 720))
-  {
-    app_shutdown(&app);
-    return 1;
-  }
+  auto *sizer = new wxBoxSizer(wxVERTICAL);
 
-  app_run(&app, draw_gui);
+  sizer->Add(
+      text,
+      1,
+      wxEXPAND | wxALL,
+      10);
 
-  app_shutdown(&app);
-
-  return 0;
+  SetSizer(sizer);
 }
+
+wxIMPLEMENT_APP(HelloApp);
