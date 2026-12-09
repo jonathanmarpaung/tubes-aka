@@ -1,0 +1,10 @@
+[project]
+name = "mining"
+version = "0.1.0"
+description = "Mining data BPS"
+readme = "README.md"
+authors = [
+    { name = "jonathanmarpaung", email = "jonathangilbertmarpaung@gmail.com" }
+]
+requires-python = ">=3.15"
+dependencies = ["pypdf"]
