@@ -3,6 +3,11 @@
 
 #include <wx/frame.h>
 
+#include "benchmark_result.hpp"
+#include "population_record.hpp"
+
+class RunningTimeChart;
+class wxGrid;
 class wxChoice;
 class wxCommandEvent;
 class wxRadioButton;
@@ -14,6 +19,10 @@ class wxWindow;
 class MainFrame : public wxFrame {
 public:
   MainFrame();
+
+  void SetBenchmarkResults(const std::vector<BenchmarkResult> &results);
+
+  void SetReportData(const std::vector<PopulationRecord> &records);
 
 private:
   wxStaticText *file_label_;
@@ -27,6 +36,11 @@ private:
   wxRadioButton *compare_radio_;
 
   wxSpinCtrl *input_size_;
+
+  RunningTimeChart *chart_;
+
+  wxGrid *comparison_grid_;
+  wxGrid *report_grid_;
 
   wxSizer *CreateDatasetSection(wxWindow *parent);
   wxSizer *CreateConfigurationSection(wxWindow *parent);

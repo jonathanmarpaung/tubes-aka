@@ -13,6 +13,20 @@
 #include <wx/spinctrl.h>
 #include <wx/stattext.h>
 
+namespace {
+
+void ResizeGridRows(wxGrid *grid, int row_count) {
+  const int current_count = grid->GetNumberRows();
+
+  if (current_count > row_count) {
+    grid->DeleteRows(row_count, current_count - row_count);
+  } else if (current_count < row_count) {
+    grid->AppendRows(row_count - current_count);
+  }
+}
+
+} // namespace
+
 MainFrame::MainFrame()
     : wxFrame(nullptr, wxID_ANY, "Analisis Traversal BST Kependudukan (BPS)"),
       file_label_(nullptr), record_count_label_(nullptr),
@@ -48,9 +62,9 @@ MainFrame::MainFrame()
   wxStaticBoxSizer *chart_sizer = new wxStaticBoxSizer(
       wxVERTICAL, right_panel, "Grafik Perbandingan Running Time");
 
-  RunningTimeChart *chart = new RunningTimeChart(right_panel);
+  chart_ = new RunningTimeChart(right_panel);
 
-  chart_sizer->Add(chart, 1, wxEXPAND | wxALL, FromDIP(6));
+  chart_sizer->Add(chart_, 1, wxEXPAND | wxALL, FromDIP(6));
 
   right_sizer->Add(chart_sizer, 3, wxEXPAND | wxBOTTOM, gap);
 
@@ -185,51 +199,76 @@ wxWindow *MainFrame::CreateComparisonPage(wxWindow *parent) {
 
   wxBoxSizer *layout = new wxBoxSizer(wxVERTICAL);
 
-  wxGrid *grid = new wxGrid(page, wxID_ANY);
+  comparison_grid_ = new wxGrid(page, wxID_ANY);
 
-  grid->CreateGrid(5, 4);
+  comparison_grid_->CreateGrid(0, 4);
 
-  grid->SetColLabelValue(0, "Input Size (N)");
-  grid->SetColLabelValue(1, "Iteratif (\xB5s)");
-  grid->SetColLabelValue(2, "Rekursif (\xB5s)");
-  grid->SetColLabelValue(3, "Selisih (\xB5s)");
+  comparison_grid_->SetColLabelValue(0, "Input Size (N)");
+  comparison_grid_->SetColLabelValue(
+      1, wxString::FromUTF8("Iteratif (\xC2\xB5s)"));
+  comparison_grid_->SetColLabelValue(
+      2, wxString::FromUTF8("Rekursif (\xC2\xB5s)"));
+  comparison_grid_->SetColLabelValue(3,
+                                     wxString::FromUTF8("Selisih (\xC2\xB5s)"));
 
-  const wxString values[5][4] = {{"100", "12", "16", "+4"},
-                                 {"500", "48", "65", "+17"},
-                                 {"1000", "92", "124", "+32"},
-                                 {"2500", "224", "298", "+74"},
-                                 {"5000", "442", "575", "+133"}};
+  comparison_grid_->SetRowLabelSize(0);
+  comparison_grid_->SetColLabelSize(FromDIP(36));
+  comparison_grid_->SetDefaultRowSize(FromDIP(28), true);
 
-  for (int row = 0; row < 5; ++row) {
-    for (int col = 0; col < 4; ++col) {
-      grid->SetCellValue(row, col, values[row][col]);
+  comparison_grid_->SetColSize(0, FromDIP(160));
+  comparison_grid_->SetColSize(1, FromDIP(160));
+  comparison_grid_->SetColSize(2, FromDIP(160));
+  comparison_grid_->SetColSize(3, FromDIP(160));
 
-      if (row % 2 == 1) {
-        grid->SetCellBackgroundColour(row, col, wxColour(245, 245, 245));
-      }
-    }
-  }
+  comparison_grid_->SetDefaultCellAlignment(wxALIGN_RIGHT, wxALIGN_CENTER);
 
-  grid->SetRowLabelSize(0);
-  grid->SetColLabelSize(FromDIP(30));
-  grid->SetDefaultRowSize(FromDIP(28), true);
-  grid->SetDefaultCellAlignment(wxALIGN_LEFT, wxALIGN_CENTER);
+  comparison_grid_->EnableEditing(false);
+  comparison_grid_->EnableGridLines(true);
 
-  grid->SetColLabelAlignment(wxALIGN_LEFT, wxALIGN_CENTER);
-
-  grid->SetColSize(0, FromDIP(200));
-  grid->SetColSize(1, FromDIP(200));
-  grid->SetColSize(2, FromDIP(200));
-  grid->SetColSize(3, FromDIP(200));
-
-  grid->EnableEditing(false);
-  grid->EnableGridLines(true);
-
-  layout->Add(grid, 1, wxEXPAND | wxALL, FromDIP(8));
+  layout->Add(comparison_grid_, 1, wxEXPAND | wxALL, FromDIP(8));
 
   page->SetSizer(layout);
 
   return page;
+}
+
+void MainFrame::SetBenchmarkResults(
+    const std::vector<BenchmarkResult> &results) {
+  const int row_count = static_cast<int>(results.size());
+
+  comparison_grid_->BeginBatch();
+
+  ResizeGridRows(comparison_grid_, row_count);
+
+  for (int row = 0; row < row_count; ++row) {
+    const BenchmarkResult &result = results[row];
+
+    const double difference = result.recursive_us - result.iterative_us;
+
+    comparison_grid_->SetCellValue(row, 0,
+                                   wxString::Format("%d", result.input_size));
+
+    comparison_grid_->SetCellValue(
+        row, 1, wxString::Format("%.2f", result.iterative_us));
+
+    comparison_grid_->SetCellValue(
+        row, 2, wxString::Format("%.2f", result.recursive_us));
+
+    comparison_grid_->SetCellValue(row, 3,
+                                   wxString::Format("%+.2f", difference));
+
+    if (row % 2 == 1) {
+      for (int col = 0; col < 4; ++col) {
+        comparison_grid_->SetCellBackgroundColour(row, col,
+                                                  wxColour(245, 245, 245));
+      }
+    }
+  }
+
+  comparison_grid_->EndBatch();
+  comparison_grid_->ForceRefresh();
+
+  chart_->SetData(results);
 }
 
 wxWindow *MainFrame::CreateReportPage(wxWindow *parent) {
@@ -237,51 +276,65 @@ wxWindow *MainFrame::CreateReportPage(wxWindow *parent) {
 
   wxBoxSizer *layout = new wxBoxSizer(wxVERTICAL);
 
-  wxGrid *grid = new wxGrid(page, wxID_ANY);
+  report_grid_ = new wxGrid(page, wxID_ANY);
 
-  grid->CreateGrid(5, 4);
+  report_grid_->CreateGrid(0, 4);
 
-  grid->SetColLabelValue(0, "Provinsi");
-  grid->SetColLabelValue(1, "Laki-Laki");
-  grid->SetColLabelValue(2, "Perempuan");
-  grid->SetColLabelValue(3, "Jumlah");
+  report_grid_->SetColLabelValue(0, "Provinsi");
+  report_grid_->SetColLabelValue(1, "Laki-Laki (ribu jiwa)");
+  report_grid_->SetColLabelValue(2, "Perempuan (ribu jiwa)");
+  report_grid_->SetColLabelValue(3, "Jumlah (ribu jiwa)");
 
-  const wxString values[5][4] = {{"Aceh", "-", "-", "-"},
-                                 {"Sumatera Utara", "-", "-", "-"},
-                                 {"Sumatera Barat", "-", "-", "-"},
-                                 {"Riau", "-", "-", "-"},
-                                 {"Jambi", "-", "-", "-"}};
+  report_grid_->SetRowLabelSize(0);
+  report_grid_->SetColLabelSize(FromDIP(36));
+  report_grid_->SetDefaultRowSize(FromDIP(28), true);
 
-  for (int row = 0; row < 5; ++row) {
-    for (int col = 0; col < 4; ++col) {
-      grid->SetCellValue(row, col, values[row][col]);
+  report_grid_->SetColSize(0, FromDIP(220));
+  report_grid_->SetColSize(1, FromDIP(180));
+  report_grid_->SetColSize(2, FromDIP(180));
+  report_grid_->SetColSize(3, FromDIP(180));
 
-      if (row % 2 == 1) {
-        grid->SetCellBackgroundColour(row, col, wxColour(245, 245, 245));
-      }
-    }
-  }
+  report_grid_->SetDefaultCellAlignment(wxALIGN_RIGHT, wxALIGN_CENTER);
 
-  grid->SetRowLabelSize(0);
-  grid->SetColLabelSize(FromDIP(30));
-  grid->SetDefaultRowSize(FromDIP(28), true);
-  grid->SetDefaultCellAlignment(wxALIGN_LEFT, wxALIGN_CENTER);
+  report_grid_->EnableEditing(false);
+  report_grid_->EnableGridLines(true);
 
-  grid->SetColLabelAlignment(wxALIGN_LEFT, wxALIGN_CENTER);
-
-  grid->SetColSize(0, FromDIP(250));
-  grid->SetColSize(1, FromDIP(180));
-  grid->SetColSize(2, FromDIP(180));
-  grid->SetColSize(3, FromDIP(180));
-
-  grid->EnableEditing(false);
-  grid->EnableGridLines(true);
-
-  layout->Add(grid, 1, wxEXPAND | wxALL, FromDIP(8));
+  layout->Add(report_grid_, 1, wxEXPAND | wxALL, FromDIP(8));
 
   page->SetSizer(layout);
 
   return page;
+}
+
+void MainFrame::SetReportData(const std::vector<PopulationRecord> &records) {
+  const int row_count = static_cast<int>(records.size());
+
+  report_grid_->BeginBatch();
+
+  ResizeGridRows(report_grid_, row_count);
+
+  for (int row = 0; row < row_count; ++row) {
+    const PopulationRecord &record = records[row];
+
+    report_grid_->SetCellValue(row, 0,
+                               wxString::FromUTF8(record.province.c_str()));
+
+    report_grid_->SetCellValue(row, 1, wxString::Format("%.2f", record.male));
+
+    report_grid_->SetCellValue(row, 2, wxString::Format("%.2f", record.female));
+
+    report_grid_->SetCellValue(row, 3, wxString::Format("%.2f", record.total));
+
+    const wxColour background =
+        row % 2 == 1 ? wxColour(245, 245, 245) : wxColour(255, 255, 255);
+
+    for (int col = 0; col < 4; ++col) {
+      report_grid_->SetCellBackgroundColour(row, col, background);
+    }
+  }
+
+  report_grid_->EndBatch();
+  report_grid_->ForceRefresh();
 }
 
 void MainFrame::OnLoadCsv(wxCommandEvent &event) {
@@ -310,6 +363,12 @@ void MainFrame::OnRun(wxCommandEvent &event) {
   (void)event;
 
   SetStatusText("Algoritma BST belum dihubungkan.");
+
+  std::vector<BenchmarkResult> benchmark;
+
+  benchmark.push_back({.input_size = 0, .iterative_us = 0, .recursive_us = 0});
+
+  chart_->SetData(benchmark);
 }
 
 void MainFrame::OnReset(wxCommandEvent &event) {
@@ -328,6 +387,9 @@ void MainFrame::OnReset(wxCommandEvent &event) {
   record_count_label_->SetLabel("Jumlah data: -");
 
   status_label_->SetLabel("Status: Dataset belum dimuat");
+
+  std::vector<BenchmarkResult> empty_benchmark;
+  chart_->SetData(empty_benchmark);
 
   SetStatusText("Status: Siap");
 
