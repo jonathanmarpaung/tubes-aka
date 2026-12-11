@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
 
-project(Tubes VERSION 1.0.0 LANGUAGES CXX)
+project(Tubes VERSION 1.0.0 LANGUAGES C CXX)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
@@ -14,7 +14,7 @@ endif()
 
 set(CMAKE_TLS_VERIFY OFF)
 
-add_subdirectory(target)
+add_subdirectory(core)
 
 set(WXWIDGETS_DIR
   "${CMAKE_CURRENT_SOURCE_DIR}/third_party/wxWidgets"
@@ -62,9 +62,13 @@ add_executable(tubes
   src/main.cpp
   src/main_frame.cpp
   src/running_time_chart.cpp
+  src/population_dataset.cpp
+  src/csv_loader.cpp
+  src/population_grid_table.cpp
+  src/population_sort.cpp
 )
 
-target_link_libraries(tubes PRIVATE target)
+target_link_libraries(tubes PRIVATE core)
 
 if(WIN32)
   target_sources(tubes PRIVATE

@@ -1,11 +1,22 @@
-
 #include "main_frame.hpp"
+
+#include "csv_loader.hpp"
+#include "population_grid_table.hpp"
+#include "population_sort.hpp"
 #include "running_time_chart.hpp"
+
+#include <algorithm>
+#include <exception>
+#include <filesystem>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include <wx/button.h>
 #include <wx/choice.h>
 #include <wx/filedlg.h>
 #include <wx/grid.h>
+#include <wx/msgdlg.h>
 #include <wx/notebook.h>
 #include <wx/panel.h>
 #include <wx/radiobut.h>
@@ -29,10 +40,11 @@ void ResizeGridRows(wxGrid *grid, int row_count) {
 
 MainFrame::MainFrame()
     : wxFrame(nullptr, wxID_ANY, "Analisis Traversal BST Kependudukan (BPS)"),
-      file_label_(nullptr), record_count_label_(nullptr),
-      status_label_(nullptr), traversal_choice_(nullptr),
-      iterative_radio_(nullptr), recursive_radio_(nullptr),
-      compare_radio_(nullptr), input_size_(nullptr) {
+      selected_count_(0), report_table_(nullptr), file_label_(nullptr),
+      record_count_label_(nullptr), status_label_(nullptr),
+      traversal_choice_(nullptr), iterative_radio_(nullptr),
+      recursive_radio_(nullptr), compare_radio_(nullptr), input_size_(nullptr),
+      chart_(nullptr), comparison_grid_(nullptr), report_grid_(nullptr) {
 
   SetSize(FromDIP(wxSize(1200, 720)));
   SetMinSize(FromDIP(wxSize(1050, 700)));
@@ -176,7 +188,6 @@ wxSizer *MainFrame::CreateConfigurationSection(wxWindow *parent) {
   wxButton *reset_button = new wxButton(parent, wxID_ANY, "Reset");
 
   run_button->SetBackgroundColour(wxColour(0, 120, 215));
-
   run_button->SetForegroundColour(wxColour(255, 255, 255));
 
   button_sizer->Add(run_button, 1, wxEXPAND | wxRIGHT, FromDIP(8));
@@ -204,10 +215,13 @@ wxWindow *MainFrame::CreateComparisonPage(wxWindow *parent) {
   comparison_grid_->CreateGrid(0, 4);
 
   comparison_grid_->SetColLabelValue(0, "Input Size (N)");
+
   comparison_grid_->SetColLabelValue(
       1, wxString::FromUTF8("Iteratif (\xC2\xB5s)"));
+
   comparison_grid_->SetColLabelValue(
       2, wxString::FromUTF8("Rekursif (\xC2\xB5s)"));
+
   comparison_grid_->SetColLabelValue(3,
                                      wxString::FromUTF8("Selisih (\xC2\xB5s)"));
 
@@ -278,23 +292,18 @@ wxWindow *MainFrame::CreateReportPage(wxWindow *parent) {
 
   report_grid_ = new wxGrid(page, wxID_ANY);
 
-  report_grid_->CreateGrid(0, 4);
+  report_table_ = new PopulationGridTable(&dataset_);
 
-  report_grid_->SetColLabelValue(0, "Provinsi");
-  report_grid_->SetColLabelValue(1, "Laki-Laki (ribu jiwa)");
-  report_grid_->SetColLabelValue(2, "Perempuan (ribu jiwa)");
-  report_grid_->SetColLabelValue(3, "Jumlah (ribu jiwa)");
+  report_grid_->SetTable(report_table_, true);
 
   report_grid_->SetRowLabelSize(0);
   report_grid_->SetColLabelSize(FromDIP(36));
   report_grid_->SetDefaultRowSize(FromDIP(28), true);
 
-  report_grid_->SetColSize(0, FromDIP(220));
+  report_grid_->SetColSize(0, FromDIP(400));
   report_grid_->SetColSize(1, FromDIP(180));
-  report_grid_->SetColSize(2, FromDIP(180));
-  report_grid_->SetColSize(3, FromDIP(180));
 
-  report_grid_->SetDefaultCellAlignment(wxALIGN_RIGHT, wxALIGN_CENTER);
+  report_grid_->SetDefaultCellAlignment(wxALIGN_LEFT, wxALIGN_CENTER);
 
   report_grid_->EnableEditing(false);
   report_grid_->EnableGridLines(true);
@@ -306,35 +315,105 @@ wxWindow *MainFrame::CreateReportPage(wxWindow *parent) {
   return page;
 }
 
-void MainFrame::SetReportData(const std::vector<PopulationRecord> &records) {
-  const int row_count = static_cast<int>(records.size());
+void MainFrame::SetReportOrder(std::vector<std::size_t> indices) {
+  if (report_grid_ == nullptr || report_table_ == nullptr) {
+    return;
+  }
+
+  const int old_count = report_table_->GetNumberRows();
 
   report_grid_->BeginBatch();
 
-  ResizeGridRows(report_grid_, row_count);
+  if (old_count > 0) {
+    report_table_->SetIndices({});
 
-  for (int row = 0; row < row_count; ++row) {
-    const PopulationRecord &record = records[row];
+    wxGridTableMessage deleted(report_table_, wxGRIDTABLE_NOTIFY_ROWS_DELETED,
+                               0, old_count);
 
-    report_grid_->SetCellValue(row, 0,
-                               wxString::FromUTF8(record.province.c_str()));
+    report_grid_->ProcessTableMessage(deleted);
+  } else {
+    report_table_->SetIndices({});
+  }
 
-    report_grid_->SetCellValue(row, 1, wxString::Format("%.2f", record.male));
+  if (!indices.empty()) {
+    const int new_count = static_cast<int>(indices.size());
 
-    report_grid_->SetCellValue(row, 2, wxString::Format("%.2f", record.female));
+    report_table_->SetIndices(std::move(indices));
 
-    report_grid_->SetCellValue(row, 3, wxString::Format("%.2f", record.total));
+    wxGridTableMessage appended(report_table_, wxGRIDTABLE_NOTIFY_ROWS_APPENDED,
+                                new_count, -1);
 
-    const wxColour background =
-        row % 2 == 1 ? wxColour(245, 245, 245) : wxColour(255, 255, 255);
-
-    for (int col = 0; col < 4; ++col) {
-      report_grid_->SetCellBackgroundColour(row, col, background);
-    }
+    report_grid_->ProcessTableMessage(appended);
   }
 
   report_grid_->EndBatch();
   report_grid_->ForceRefresh();
+}
+
+const PopulationDataset &MainFrame::GetDataset() const noexcept {
+  return dataset_;
+}
+
+std::size_t MainFrame::GetSelectedCount() const noexcept {
+  return selected_count_;
+}
+
+bool MainFrame::LoadSelectedDataset() {
+  if (csv_path_.empty()) {
+    wxMessageBox("Pilih file CSV terlebih dahulu.", "Dataset Belum Dipilih",
+                 wxOK | wxICON_WARNING, this);
+
+    return false;
+  }
+
+  const std::size_t requested =
+      static_cast<std::size_t>(input_size_->GetValue());
+
+  PopulationDataset loaded;
+  std::string error;
+
+  if (!LoadPopulationCsv(csv_path_, requested, loaded, error)) {
+    wxMessageBox(wxString::FromUTF8(error.c_str()), "Gagal Membaca CSV",
+                 wxOK | wxICON_ERROR, this);
+
+    return false;
+  }
+
+  if (loaded.Size() == 0) {
+    wxMessageBox("Tidak ada record yang berhasil dimuat.", "Dataset Kosong",
+                 wxOK | wxICON_WARNING, this);
+
+    return false;
+  }
+
+  std::vector<std::size_t> sorted_indices;
+
+  try {
+    sorted_indices = SortPopulationIndices(loaded, loaded.Size());
+  } catch (const std::exception &exception) {
+    wxMessageBox(exception.what(), "Gagal Mengurutkan Data",
+                 wxOK | wxICON_ERROR, this);
+
+    return false;
+  }
+
+  SetReportOrder({});
+
+  dataset_ = std::move(loaded);
+  selected_count_ = dataset_.Size();
+
+  SetReportOrder(std::move(sorted_indices));
+
+  input_size_->SetValue(static_cast<int>(selected_count_));
+
+  record_count_label_->SetLabel(wxString::Format(
+      "Data dimuat: %llu", static_cast<unsigned long long>(selected_count_)));
+
+  status_label_->SetLabel("Status: Dataset berhasil dimuat");
+
+  SetStatusText("Dataset berhasil dimuat dan diurutkan.");
+
+  return true;
 }
 
 void MainFrame::OnLoadCsv(wxCommandEvent &event) {
@@ -348,13 +427,18 @@ void MainFrame::OnLoadCsv(wxCommandEvent &event) {
     return;
   }
 
+  csv_path_ = dialog.GetPath().ToStdWstring();
+
+  SetReportOrder({});
+
+  dataset_ = PopulationDataset{};
+  selected_count_ = 0;
+
   file_label_->SetLabel(dialog.GetFilename());
+  record_count_label_->SetLabel("Data belum dimuat");
+  status_label_->SetLabel("Status: CSV dipilih");
 
-  record_count_label_->SetLabel("Jumlah data: belum dihitung");
-
-  status_label_->SetLabel("Status: File berhasil dipilih");
-
-  SetStatusText("File CSV dipilih.");
+  SetStatusText("CSV dipilih. Tekan Jalankan untuk memuat dataset.");
 
   Layout();
 }
@@ -362,17 +446,27 @@ void MainFrame::OnLoadCsv(wxCommandEvent &event) {
 void MainFrame::OnRun(wxCommandEvent &event) {
   (void)event;
 
-  SetStatusText("Algoritma BST belum dihubungkan.");
+  if (!LoadSelectedDataset()) {
+    return;
+  }
 
-  std::vector<BenchmarkResult> benchmark;
+  const PopulationDataset &dataset = dataset_;
+  const std::size_t n = selected_count_;
 
-  benchmark.push_back({.input_size = 0, .iterative_us = 0, .recursive_us = 0});
+  SetStatusText("Dataset siap untuk diproses.");
 
-  chart_->SetData(benchmark);
+  // Bagian benchmark milikmu dimulai di sini.
 }
 
 void MainFrame::OnReset(wxCommandEvent &event) {
   (void)event;
+
+  csv_path_.clear();
+
+  SetReportOrder({});
+
+  dataset_ = PopulationDataset{};
+  selected_count_ = 0;
 
   traversal_choice_->SetSelection(0);
 
@@ -389,7 +483,7 @@ void MainFrame::OnReset(wxCommandEvent &event) {
   status_label_->SetLabel("Status: Dataset belum dimuat");
 
   std::vector<BenchmarkResult> empty_benchmark;
-  chart_->SetData(empty_benchmark);
+  SetBenchmarkResults(empty_benchmark);
 
   SetStatusText("Status: Siap");
 

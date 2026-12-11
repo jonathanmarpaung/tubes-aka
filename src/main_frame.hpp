@@ -1,12 +1,18 @@
 #ifndef MAIN_FRAME_HPP_
 #define MAIN_FRAME_HPP_
 
+#include "benchmark_result.hpp"
+#include "population_dataset.hpp"
+
+#include <cstddef>
+#include <filesystem>
+#include <vector>
+
+
 #include <wx/frame.h>
 
-#include "benchmark_result.hpp"
-#include "population_record.hpp"
-
 class RunningTimeChart;
+class PopulationGridTable;
 class wxGrid;
 class wxChoice;
 class wxCommandEvent;
@@ -22,9 +28,17 @@ public:
 
   void SetBenchmarkResults(const std::vector<BenchmarkResult> &results);
 
-  void SetReportData(const std::vector<PopulationRecord> &records);
+  const PopulationDataset &GetDataset() const noexcept;
+
+  std::size_t GetSelectedCount() const noexcept;
 
 private:
+  PopulationDataset dataset_;
+  std::size_t selected_count_;
+  wxGrid *report_grid_;
+
+  PopulationGridTable *report_table_;
+
   wxStaticText *file_label_;
   wxStaticText *record_count_label_;
   wxStaticText *status_label_;
@@ -40,7 +54,8 @@ private:
   RunningTimeChart *chart_;
 
   wxGrid *comparison_grid_;
-  wxGrid *report_grid_;
+
+  std::filesystem::path csv_path_;
 
   wxSizer *CreateDatasetSection(wxWindow *parent);
   wxSizer *CreateConfigurationSection(wxWindow *parent);
@@ -48,9 +63,13 @@ private:
   wxWindow *CreateComparisonPage(wxWindow *parent);
   wxWindow *CreateReportPage(wxWindow *parent);
 
+  void SetReportOrder(std::vector<std::size_t> indices);
+
+  bool LoadSelectedDataset();
+
   void OnLoadCsv(wxCommandEvent &event);
   void OnRun(wxCommandEvent &event);
   void OnReset(wxCommandEvent &event);
 };
 
-#endif // MAIN_FRAME_HPP_
+#endif
