@@ -14,6 +14,8 @@ endif()
 
 set(CMAKE_TLS_VERIFY OFF)
 
+add_subdirectory(target)
+
 set(WXWIDGETS_DIR
   "${CMAKE_CURRENT_SOURCE_DIR}/third_party/wxWidgets"
 )
@@ -61,6 +63,8 @@ add_executable(tubes
   src/main_frame.cpp
   src/running_time_chart.cpp
 )
+
+target_link_libraries(tubes PRIVATE target)
 
 if(WIN32)
   target_sources(tubes PRIVATE
