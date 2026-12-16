@@ -17,7 +17,8 @@ export type DatasetMetadata = {
   sourceRecordCount: number;
   validRecordCount: number;
   invalidRecordCount: number;
-  duplicateNameCount: number;
+  duplicatePopulationCount: number;
+  pathEscapedNameCount: number;
   issues: DatasetIssue[];
 };
 

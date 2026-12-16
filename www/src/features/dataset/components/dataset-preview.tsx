@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -87,7 +88,7 @@ export function DatasetPreview({ records }: DatasetPreviewProps) {
               <TableRow>
                 <TableHead className="w-20">Record</TableHead>
                 <TableHead>Village name</TableHead>
-                <TableHead className="text-right">Population</TableHead>
+                <TableHead className="text-right">Population (BST key)</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -97,7 +98,14 @@ export function DatasetPreview({ records }: DatasetPreviewProps) {
                     <TableCell className="text-muted-foreground">
                       {record.sourceRecord}
                     </TableCell>
-                    <TableCell className="font-medium">{record.name}</TableCell>
+                    <TableCell className="font-medium">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span>{record.name}</span>
+                        {record.name.includes("/") && (
+                          <Badge variant="secondary">API label escaped</Badge>
+                        )}
+                      </div>
+                    </TableCell>
                     <TableCell className="text-right tabular-nums">
                       {numberFormatter.format(record.population)}
                     </TableCell>

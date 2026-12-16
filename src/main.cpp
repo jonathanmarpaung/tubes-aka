@@ -77,8 +77,6 @@ int main() {
             return;
         }
 
-        std::cout << populasi << std::endl;
-
         if (status == Status::Ready) {
             insertNode(root, createNode({ std::move(param_wilayah), populasi }));
             setCallbackMessage(callback, true, "Info has been inserted.");

@@ -132,7 +132,36 @@ export async function getStoredDataset(): Promise<StoredDataset | null> {
       }
 
       records.sort((left, right) => left.sourceRecord - right.sourceRecord);
-      resolve({ records, metadata });
+
+      const legacyMetadata = metadata as DatasetMetadata & {
+        duplicateNameCount?: number;
+        duplicatePopulationCount?: number;
+        pathEscapedNameCount?: number;
+      };
+      const populationCounts = new Map<number, number>();
+      for (const record of records) {
+        populationCounts.set(
+          record.population,
+          (populationCounts.get(record.population) ?? 0) + 1,
+        );
+      }
+
+      const migratedMetadata: DatasetMetadata = {
+        ...metadata,
+        duplicatePopulationCount:
+          legacyMetadata.duplicatePopulationCount ??
+          [...populationCounts.values()].reduce(
+            (total, count) => total + Math.max(0, count - 1),
+            0,
+          ),
+        pathEscapedNameCount:
+          legacyMetadata.pathEscapedNameCount ??
+          records.filter((record) => record.name.includes("/")).length,
+      };
+      delete (migratedMetadata as DatasetMetadata & { duplicateNameCount?: number })
+        .duplicateNameCount;
+
+      resolve({ records, metadata: migratedMetadata });
     };
 
     transaction.onerror = () => {

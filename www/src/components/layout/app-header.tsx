@@ -1,4 +1,5 @@
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
+import { Badge } from "@/components/ui/badge";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -9,6 +10,7 @@ import {
 } from "@/components/ui/breadcrumb";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
+import { useSystem } from "@/features/system/system-context";
 
 const pageTitles: Record<string, string> = {
   "/overview": "Overview",
@@ -19,6 +21,7 @@ const pageTitles: Record<string, string> = {
 
 export function AppHeader() {
   const location = useLocation();
+  const { isConnected } = useSystem();
   const title = pageTitles[location.pathname] ?? "Overview";
 
   return (
@@ -28,7 +31,9 @@ export function AppHeader() {
       <Breadcrumb>
         <BreadcrumbList>
           <BreadcrumbItem>
-            <BreadcrumbLink href="/overview">BST Benchmark</BreadcrumbLink>
+            <BreadcrumbLink asChild>
+              <Link to="/overview">BST Benchmark</Link>
+            </BreadcrumbLink>
           </BreadcrumbItem>
           <BreadcrumbSeparator />
           <BreadcrumbItem>
@@ -36,6 +41,12 @@ export function AppHeader() {
           </BreadcrumbItem>
         </BreadcrumbList>
       </Breadcrumb>
+      <div className="ml-auto">
+        <Badge variant={isConnected ? "default" : "secondary"} className="font-normal">
+          <span className={`mr-1.5 size-1.5 rounded-full ${isConnected ? "bg-primary-foreground" : "bg-muted-foreground"}`} />
+          {isConnected ? "Server online" : "Server offline"}
+        </Badge>
+      </div>
     </header>
   );
 }

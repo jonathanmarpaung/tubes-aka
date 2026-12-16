@@ -20,6 +20,7 @@ const REQUIRED_HEADERS = [
 
 const MAX_ISSUES = 10;
 const WORKER_FILE_SIZE = 512 * 1024;
+const MAX_POPULATION = 2_147_483_647;
 
 function addIssue(issues: DatasetIssue[], record: number, message: string) {
   if (issues.length < MAX_ISSUES) {
@@ -27,12 +28,11 @@ function addIssue(issues: DatasetIssue[], record: number, message: string) {
   }
 }
 
-function countDuplicateNames(records: DatasetRecord[]) {
-  const counts = new Map<string, number>();
+function countDuplicatePopulationKeys(records: DatasetRecord[]) {
+  const counts = new Map<number, number>();
 
   for (const record of records) {
-    const key = record.name.toLocaleLowerCase("id-ID");
-    counts.set(key, (counts.get(key) ?? 0) + 1);
+    counts.set(record.population, (counts.get(record.population) ?? 0) + 1);
   }
 
   let duplicateCount = 0;
@@ -58,7 +58,8 @@ function createMetadata(
     sourceRecordCount,
     validRecordCount: records.length,
     invalidRecordCount,
-    duplicateNameCount: countDuplicateNames(records),
+    duplicatePopulationCount: countDuplicatePopulationKeys(records),
+    pathEscapedNameCount: records.filter((record) => record.name.includes("/")).length,
     issues,
   };
 }
@@ -156,12 +157,12 @@ export function parseCsvFile(file: File): Promise<ParsedDataset> {
 
             const population = Number(rawPopulation);
 
-            if (!Number.isSafeInteger(population)) {
+            if (!Number.isSafeInteger(population) || population > MAX_POPULATION) {
               invalidRecordCount += 1;
               addIssue(
                 issues,
                 sourceRecord,
-                "jumlah_penduduk berada di luar rentang integer yang aman.",
+                "jumlah_penduduk harus berada dalam rentang int yang diterima server (0–2.147.483.647).",
               );
               continue;
             }

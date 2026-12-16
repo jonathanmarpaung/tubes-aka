@@ -5,8 +5,10 @@ import { CsvUpload } from "@/features/dataset/components/csv-upload";
 import { DatasetPreview } from "@/features/dataset/components/dataset-preview";
 import { DatasetSummary } from "@/features/dataset/components/dataset-summary";
 import { useDataset } from "@/features/dataset/hooks/use-dataset";
+import { useBenchmark } from "@/features/benchmark/benchmark-context";
 
 export function DatasetPage() {
+  const { isRunning } = useBenchmark();
   const {
     dataset,
     error,
@@ -28,9 +30,17 @@ export function DatasetPage() {
 
       <CsvUpload
         isImporting={isImporting}
-        isDisabled={isLoading}
+        isDisabled={isLoading || isRunning}
         onFileSelected={importCsv}
       />
+
+      {isRunning && (
+        <Alert>
+          <AlertCircle className="size-4" />
+          <AlertTitle>Dataset is locked during benchmark</AlertTitle>
+          <AlertDescription>CSV replacement and deletion are disabled until the current experiment finishes or is stopped.</AlertDescription>
+        </Alert>
+      )}
 
       {error && (
         <Alert variant="destructive">
@@ -52,10 +62,12 @@ export function DatasetPage() {
           <DatasetSummary
             metadata={dataset.metadata}
             onClear={clearDataset}
+            isDisabled={isRunning}
           />
 
           {(dataset.metadata.invalidRecordCount > 0 ||
-            dataset.metadata.duplicateNameCount > 0) && (
+            dataset.metadata.duplicatePopulationCount > 0 ||
+            dataset.metadata.pathEscapedNameCount > 0) && (
             <Alert>
               <AlertTriangle className="size-4" />
               <AlertTitle>Dataset imported with warnings</AlertTitle>
@@ -66,12 +78,22 @@ export function DatasetPage() {
                     excluded. Only valid records are stored.
                   </p>
                 )}
-                {dataset.metadata.duplicateNameCount > 0 && (
+                {dataset.metadata.duplicatePopulationCount > 0 && (
                   <p>
-                    {dataset.metadata.duplicateNameCount} record(s) share a
-                    village name with another record. They are retained, not
-                    merged or removed. Confirm how the BST core handles equal
-                    keys before running the benchmark.
+                    {dataset.metadata.duplicatePopulationCount} record(s) share
+                    a population key with another record. They are retained,
+                    not merged or removed. Confirm how the BST core handles
+                    equal population keys before running the benchmark.
+                  </p>
+                )}
+                {dataset.metadata.pathEscapedNameCount > 0 && (
+                  <p>
+                    {dataset.metadata.pathEscapedNameCount} village name(s)
+                    contain '/'. The original names remain stored in this
+                    browser. During insertion, the client substitutes this
+                    character with '∕' (division slash) only in the API label so
+                    the existing URL route can accept the record. The
+                    population key is unchanged.
                   </p>
                 )}
                 {dataset.metadata.issues.length > 0 && (

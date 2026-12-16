@@ -37,9 +37,10 @@ function formatBytes(bytes: number) {
 type DatasetSummaryProps = {
   metadata: DatasetMetadata;
   onClear: () => void;
+  isDisabled?: boolean;
 };
 
-export function DatasetSummary({ metadata, onClear }: DatasetSummaryProps) {
+export function DatasetSummary({ metadata, onClear, isDisabled = false }: DatasetSummaryProps) {
   const cards = [
     {
       title: "Valid records",
@@ -54,9 +55,9 @@ export function DatasetSummary({ metadata, onClear }: DatasetSummaryProps) {
       icon: Database,
     },
     {
-      title: "Duplicate names",
-      value: numberFormatter.format(metadata.duplicateNameCount),
-      description: "Kept; review BST key behavior",
+      title: "Duplicate population keys",
+      value: numberFormatter.format(metadata.duplicatePopulationCount),
+      description: "Kept; review equal-key behavior",
       icon: FileSpreadsheet,
     },
   ];
@@ -76,7 +77,7 @@ export function DatasetSummary({ metadata, onClear }: DatasetSummaryProps) {
           </div>
           <AlertDialog>
             <AlertDialogTrigger asChild>
-              <Button variant="outline" size="sm">
+              <Button variant="outline" size="sm" disabled={isDisabled}>
                 Remove dataset
               </Button>
             </AlertDialogTrigger>
