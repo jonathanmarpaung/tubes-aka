@@ -1,14 +1,13 @@
-import { StrictMode } from "react"
-import { createRoot } from "react-dom/client"
+import React from "react";
+import ReactDOM from "react-dom/client";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import App from "./App";
+import "./index.css";
 
-import "./index.css"
-import App from "./App.tsx"
-import { ThemeProvider } from "@/components/theme-provider.tsx"
-
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <ThemeProvider>
+ReactDOM.createRoot(document.getElementById("root")!).render(
+  <React.StrictMode>
+    <TooltipProvider>
       <App />
-    </ThemeProvider>
-  </StrictMode>
-)
+    </TooltipProvider>
+  </React.StrictMode>,
+);

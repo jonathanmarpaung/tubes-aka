@@ -15,7 +15,7 @@ struct Callback {
 
 void setCallbackMessage(Callback &callback, bool status, std::string_view message);
 
-void setCallbackData(Callback &callback, bool status, int data);
+void setCallbackData(Callback &callback, bool status, long long data);
 
 std::string callbackToJSON(Callback callback);
 

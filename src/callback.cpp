@@ -10,7 +10,7 @@ void setCallbackMessage(Callback &callback, bool status, std::string_view messag
     callback.status = status;
 }
 
-void setCallbackData(Callback &callback, bool status, int data) {
+void setCallbackData(Callback &callback, bool status, long long data) {
     callback.has_data = true;
     callback.data = data;
     callback.status = status;
